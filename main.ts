@@ -1,95 +1,98 @@
-// Emits entry.png into the output directory, then reports whether it would pass
-// the grader's limits. Node 22 standard library only: the grader gives no network
-// and installs nothing, so this file must not import a package.
-//
-// Two rules shape everything below:
-//   * stdout stays silent. A grader that reads stdout as a result channel must not
-//     receive a status line, so the human-readable report goes to stderr instead.
-//   * a failure must be loud. A silent pass on a 2 MiB image would cost the entry,
-//     so every breached limit is named before the copy is trusted.
+/**
+ * news-image-20261128 — entrypoint.
+ *
+ * The deliverable is `entry.png`: a 1024x1024 front page for Saturday 28
+ * November 2026, drawn by `build.sh` from the four Python modules beside this
+ * file. This program's only job is to hand that image to the grader, and to say
+ * so plainly on stderr when the image it was given would be refused.
+ *
+ *   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+ *
+ * Node 22, standard library only: the grading container has no network and
+ * installs nothing, so an import from `node_modules` would fail there.
+ */
+import { closeSync, copyFileSync, openSync, readSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { copyFileSync, readFileSync, statSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+/** The gate's limits, from the competition's reference/gate.json. */
+const GATE = { bytes: 1_048_576, edge: 1024 } as const;
 
-const LIMITS = {
-  bytes: 1024 * 1024, // 1 MiB
-  width: 1024,
-  height: 1024,
-};
+/**
+ * Copy `entry.png` beside this module to the output directory.
+ *
+ * `import.meta.url` is resolved by the module loader, not the shell, so the
+ * program works from any working directory — the grader does not promise one.
+ */
+const image = new URL('./entry.png', import.meta.url);
+const destination = join(process.env.MAKEFUN_OUTPUT_DIR ?? '/output', 'entry.png');
 
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-// Read the dimensions out of the file's own header rather than trusting a
-// filename or a sidecar. A PNG states its size in the IHDR chunk, always the
-// first chunk, at a fixed offset; a JPEG states it in the first frame header,
-// which has to be walked for because the segment order is not fixed.
-//
-// A header can be forged or truncated, so a header that parses is only a claim
-// that the file is the size it says. That is enough here: the copy is local and
-// the grader measures the file itself. It would not be enough to decide whether
-// an untrusted upload is safe to hand to a decoder.
-function pngDimensions(buf) {
-  if (buf.length < 24) return null;
-  const signed = PNG_SIGNATURE.every((byte, index) => buf[index] === byte);
-  const firstChunk = buf.subarray(12, 16).toString('ascii');
-  if (!signed || firstChunk !== 'IHDR') return null;
-  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+// Read only the head: a gate cares about the header and the byte count, and the
+// file can be large enough that reading all of it to learn two numbers is waste.
+function headBytes(url: URL, limit: number): Uint8Array {
+  const handle = openSync(url, 'r');
+  try {
+    const buffer = new Uint8Array(limit);
+    const read = readSync(handle, buffer, 0, limit, 0);
+    return buffer.subarray(0, read);
+  } finally {
+    closeSync(handle);
+  }
 }
 
-function jpegDimensions(buf) {
-  if (buf.length < 3 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return null;
+/** Width and height from a PNG's IHDR or a JPEG's first frame header; null otherwise. */
+function dimensionsOf(bytes: Uint8Array): { width: number; height: number } | null {
+  const be16 = (at: number): number => (bytes[at]! << 8) | bytes[at + 1]!;
+  const be32 = (at: number): number =>
+    ((bytes[at]! << 24) | (bytes[at + 1]! << 16) | (bytes[at + 2]! << 8) | bytes[at + 3]!) >>> 0;
+
+  const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const isPng = bytes.length >= 24
+    && pngMagic.every((byte, index) => bytes[index] === byte)
+    && String.fromCharCode(bytes[12]!, bytes[13]!, bytes[14]!, bytes[15]!) === 'IHDR';
+  if (isPng) return { width: be32(16), height: be32(20) };
+
+  if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return null;
+  // Walk the JPEG's segments to the frame header. SOF0..SOF15 carry the size,
+  // except the three markers that reuse those numbers for tables.
   let at = 2;
-  while (at + 9 <= buf.length && buf[at] === 0xff) {
-    const marker = buf[at + 1];
-    if (marker === 0xff) { at += 1; continue; } // fill byte, not a marker
+  while (at + 9 <= bytes.length && bytes[at] === 0xff) {
+    const marker = bytes[at + 1]!;
+    if (marker === 0xff) { at += 1; continue; }
     if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { at += 2; continue; }
-    const isFrameHeader = marker >= 0xc0 && marker <= 0xcf
-      && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc; // Huffman/arithmetic/JPG
-    if (isFrameHeader) {
-      return { width: buf.readUInt16BE(at + 7), height: buf.readUInt16BE(at + 5) };
-    }
-    if (marker === 0xd9 || marker === 0xda) return null; // end of image, or scan data
-    at += 2 + buf.readUInt16BE(at + 2);
+    const isFrame = marker >= 0xc0 && marker <= 0xcf
+      && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+    if (isFrame) return { width: be16(at + 7), height: be16(at + 5) };
+    if (marker === 0xd9 || marker === 0xda) return null;
+    at += 2 + be16(at + 2);
   }
   return null;
 }
 
-// Walk the entry from its own module URL so the program does not depend on the
-// directory it happens to be invoked from.
-const entryDir = dirname(fileURLToPath(import.meta.url));
-const sourcePath = join(entryDir, 'entry.png');
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const targetPath = join(outDir, 'entry.png');
+const byteCount = statSync(image).size;
+const dimensions = dimensionsOf(headBytes(image, 4 * 1024 * 1024));
 
-const bytes = statSync(sourcePath).size;
-const header = readFileSync(sourcePath).subarray(0, 4 * 1024 * 1024);
-const dimensions = pngDimensions(header) ?? jpegDimensions(header);
-
-const breaches = [];
-if (bytes > LIMITS.bytes) {
-  breaches.push(`${bytes} bytes is over the ${LIMITS.bytes}-byte cap`);
+// Collect every breach before refusing, so one run reports all of them instead
+// of revealing a second problem only after the first is fixed.
+const refusals: string[] = [];
+if (byteCount > GATE.bytes) {
+  refusals.push(`${byteCount} bytes, over the ${GATE.bytes}-byte cap`);
 }
-if (!dimensions) {
-  breaches.push('the header is neither a readable PNG nor a readable JPEG');
-} else {
-  const { width, height } = dimensions;
-  if (width > LIMITS.width || height > LIMITS.height) {
-    breaches.push(`${width}x${height} is over ${LIMITS.width}x${LIMITS.height}`);
-  }
-  if (width < 1 || height < 1) {
-    breaches.push(`${width}x${height} has no pixels`);
-  }
+if (dimensions === null) {
+  refusals.push('no readable PNG or JPEG header');
+} else if (dimensions.width > GATE.edge || dimensions.height > GATE.edge) {
+  refusals.push(`${dimensions.width}x${dimensions.height}, over ${GATE.edge}x${GATE.edge}`);
+} else if (dimensions.width < 1 || dimensions.height < 1) {
+  refusals.push(`${dimensions.width}x${dimensions.height}, which holds no pixel`);
 }
 
-if (breaches.length > 0) {
-  console.error(`refusing ${basename(sourcePath)}: ${breaches.join('; ')}`);
+if (refusals.length > 0) {
+  // Refuse rather than copy: a refused entry costs the day's quota either way,
+  // and shipping a known-bad image spends it for nothing.
+  console.error(`entry.png would be refused by the gate: ${refusals.join('; ')}`);
   process.exitCode = 1;
 } else {
-  copyFileSync(sourcePath, targetPath);
+  copyFileSync(image, destination);
   if (process.env.MAKEFUN_OUTPUT_DIR) {
-    // Only a local run wants the confirmation, and only on stderr.
-    console.error(`wrote ${basename(targetPath)}: ${bytes} bytes, `
-      + `${dimensions.width}x${dimensions.height}`);
+    console.error(`entry.png copied: ${byteCount} bytes, ${dimensions!.width}x${dimensions!.height}`);
   }
 }
