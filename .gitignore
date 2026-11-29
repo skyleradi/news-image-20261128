@@ -1,4 +1,4 @@
+# Build output that the entry does not need to carry: the render at 2x is an
+# intermediate, and out/ is main.ts's destination on a local run.
+render2x.png
 out/
-node_modules/
-submit.sh
-submit.log
