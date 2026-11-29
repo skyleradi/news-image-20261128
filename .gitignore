@@ -1,5 +1,8 @@
-# Build intermediates the entry does not need to carry: the 2x render, the
-# output directory of a local main.ts run, and Python's bytecode cache.
+# Build intermediates the entry does not need to carry. entry.html is generated
+# by build.py on every run, so checking it in would add 329 machine-written lines
+# that nobody typed; the 2x render, the output directory and Python's bytecode
+# cache are intermediates too.
+entry.html
 render2x.png
 out/
 __pycache__/
