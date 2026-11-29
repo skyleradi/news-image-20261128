@@ -50,33 +50,35 @@ def _region_colour(region):
     return REGION_COLOR.get(region, FALLBACK_REGION)
 
 
-def lead_card(num, region, field, status, head, body, why, icon, _lon, _lat):
-    """One of the three leads: scene, region/field/status line, headline, body, why."""
+def lead_card(story):
+    """One of the three leads: scene, region/kind/status line, headline, what, why."""
+    status = story["sure"]
     fg, bg = STATUS.get(status, STATUS["REPORT"])
     return f'''<div class="lead">
-<div class="img">{ICONS[icon]}</div>
-<div class="meta"><span class="rg" style="color:{_region_colour(region)}">{region}</span><span class="fl">{field}</span><span class="st" style="color:#fff;background:{fg}">{status}</span></div>
-<h3>{head}</h3>
-<p>{body}</p>
-<div class="why"><b>WHY IT MATTERS</b>{why}</div>
+<div class="img">{ICONS[story["draw"]]}</div>
+<div class="meta"><span class="rg" style="color:{_region_colour(story["where"])}">{story["where"]}</span><span class="fl">{story["kind"]}</span><span class="st" style="color:#fff;background:{fg}">{status}</span></div>
+<h3>{story["head"]}</h3>
+<p>{story["what"]}</p>
+<div class="why"><b>WHY IT MATTERS</b>{story["why"]}</div>
 </div>'''
 
 
-def minor_card(num, region, field, status, head, body, why, icon, _lon, _lat):
+def minor_card(story):
     """One of the nine briefs: its number, then the same meta line and headline."""
+    status = story["sure"]
     fg, bg = STATUS.get(status, STATUS["REPORT"])
     return f'''<div class="minor">
-<div class="mn">{num}</div>
+<div class="mn">{story["n"]}</div>
 <div class="mbody">
-<div class="meta"><span class="rg" style="color:{_region_colour(region)}">{region}</span><span class="fl">{field}</span><span class="st" style="color:{fg};background:{bg}">{status}</span></div>
-<h4>{head}</h4>
-<p>{body}</p>
+<div class="meta"><span class="rg" style="color:{_region_colour(story["where"])}">{story["where"]}</span><span class="fl">{story["kind"]}</span><span class="st" style="color:{fg};background:{bg}">{status}</span></div>
+<h4>{story["head"]}</h4>
+<p>{story["what"]}</p>
 </div>
 </div>'''
 
 
-leads_html = '\n'.join(lead_card(*story) for story in LEAD_STORIES)
-minors_html = '\n'.join(minor_card(*story) for story in MINOR_STORIES)
+leads_html = '\n'.join(lead_card(story) for story in LEAD_STORIES)
+minors_html = '\n'.join(minor_card(story) for story in MINOR_STORIES)
 
 stats_html = '\n'.join(
     f'<div class="st"><b>{value}</b><span>{label}</span></div>' for value, label in STATS)
@@ -86,21 +88,21 @@ stats_html = '\n'.join(
 # space-between on each, every name landed over an unrelated headline, and the page
 # read as though EUROPE had happened in Gaza.
 timeline_html = '\n'.join(
-    f'<span><b>{time}</b><i style="color:{_region_colour(region)}">{region}</i>{entry}</span>'
-    for time, region, entry in TIMELINE)
+    f'<span><b>{m["at"]}</b><i style="color:{_region_colour(m["where"])}">{m["where"]}</i>{m["head"]}</span>'
+    for m in TIMELINE)
 
 briefs_html = '\n'.join(
-    f'<div class="b"><span class="bn">{num}</span>'
-    f'<span class="bs" style="color:{STATUS[status][0]}">{status}</span>'
-    f'<span class="bp">{place}</span><span class="bx">{text}</span>'
-    f'<span class="bo">({source})</span></div>'
-    for num, status, place, text, source in BRIEFS)
+    f'<div class="b"><span class="bn">{b["n"]}</span>'
+    f'<span class="bs" style="color:{STATUS[b["sure"]][0]}">{b["sure"]}</span>'
+    f'<span class="bp">{b["where"]}</span><span class="bx">{b["head"]}</span>'
+    f'<span class="bo">({b["src"]})</span></div>'
+    for b in BRIEFS)
 
 # Counted, never typed: a lead swap changes these numbers, and a masthead that
 # miscounts its own page is the first thing a careful reader checks.
 N_STORIES = len(LEADS) + len(BRIEFS)
-N_REGIONS = len({story[1] for story in LEADS})
-N_FIELDS = len({story[2] for story in LEADS})
+N_REGIONS = len({story["where"] for story in LEADS})
+N_FIELDS = len({story["kind"] for story in LEADS})
 
 STATUS_LEGEND = (
     ("DONE", "confirmed"),
@@ -240,7 +242,7 @@ padding:4px 16px;display:flex;justify-content:space-between}}
     <div class="legend"><b>HOW SURE</b>{legend_html}</div>
   </div>
   <div class="briefs">
-    <div class="h5"><span>ALSO ON SATURDAY &mdash; {len(BRIEFS)} MORE DATED STORIES</span><em>{BRIEFS[0][0]}&ndash;{BRIEFS[-1][0]}</em></div>
+    <div class="h5"><span>ALSO ON SATURDAY &mdash; {len(BRIEFS)} MORE DATED STORIES</span><em>{BRIEFS[0]["n"]}&ndash;{BRIEFS[-1]["n"]}</em></div>
     <div class="bcols">{briefs_html}</div>
     <div class="datecheck"><b class="t">DATE CHECK &mdash; ONLY SATURDAY 28 NOVEMBER 2026.</b>
     Every story above happened, or was first reported, on that day <b>(UTC&plusmn;1)</b>. Left out as
