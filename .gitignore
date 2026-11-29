@@ -1,4 +1,6 @@
-# Build output that the entry does not need to carry: the render at 2x is an
-# intermediate, and out/ is main.ts's destination on a local run.
+# Build intermediates the entry does not need to carry: the 2x render, the
+# output directory of a local main.ts run, and Python's bytecode cache.
 render2x.png
 out/
+__pycache__/
+*.pyc
