@@ -59,9 +59,12 @@ minors_html = '\n'.join(minor_card(*l) for l in MINOR_STORIES)
 stats_html = '\n'.join(
     f'<div class="st"><b>{v}</b><span>{k}</span></div>' for v, k in STATS)
 
-regions_html = '\n'.join(f'<span style="color:{c}">{n}</span>' for n, c in REGIONS)
-
-timeline_html = '\n'.join(f'<span><b>{t}</b>{e}</span>' for t, e in TIMELINE)
+# No separate region row: it sat a row above the timeline with the same cell count
+# and space-between on both, so each region name rendered directly over an unrelated
+# headline. The region now rides inside its own timeline cell.
+timeline_html = '\n'.join(
+    f'<span><b>{t}</b><i style="color:{REGION_COLOR.get(r, "#b03a2e")}">{r}</i>{e}</span>'
+    for t, r, e in TIMELINE)
 
 briefs_html = '\n'.join(
     f'<div class="b"><span class="bn">{n}</span><span class="bs" style="color:{STATUS[s][0]}">{s}</span>'
@@ -105,13 +108,14 @@ border-bottom:1px solid #ccc7bd;flex:0 0 auto}}
 letter-spacing:-.02em}}
 .st span{{display:block;font-size:9.2px;color:#3b424e;margin-top:2px;line-height:1.18}}
 
-/* ---- region + timeline ---- */
-.rbar{{background:#eeece6;font-size:9.2px;font-weight:700;letter-spacing:.06em;
-padding:3px 16px;display:flex;justify-content:space-between;flex:0 0 auto;
-border-bottom:1px solid #ccc7bd}}
-.tline{{font-size:8.6px;padding:3px 16px;display:flex;justify-content:space-between;
+/* ---- UTC timeline (each cell carries its own region) ---- */
+.tline{{font-size:8.6px;padding:3px 16px;display:flex;gap:0;justify-content:space-between;
 background:#fff;border-bottom:2px solid #111418;flex:0 0 auto;color:#3b424e}}
-.tline b{{color:#a31f24;margin-right:2px}}
+.tline > span{{padding:0 7px;border-left:1px solid #ddd8ce}}
+.tline > span:first-child{{padding-left:0;border-left:none}}
+.tline > span:last-child{{padding-right:0}}
+.tline b{{color:#a31f24;margin-right:3px}}
+.tline i{{font-style:normal;font-weight:700;letter-spacing:.04em;margin-right:3px}}
 
 /* ---- three leads ---- */
 .leads{{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0 16px;
@@ -194,7 +198,6 @@ padding:4px 16px;display:flex;justify-content:space-between}}
 </div>
 
 <div class="stats">{stats_html}</div>
-<div class="rbar">{regions_html}</div>
 <div class="tline">{timeline_html}</div>
 
 <div class="leads">{leads_html}</div>
@@ -207,7 +210,7 @@ padding:4px 16px;display:flex;justify-content:space-between}}
     <div class="legend"><b>HOW SURE</b>{legend_html}</div>
   </div>
   <div class="briefs">
-    <div class="h5"><span>ALSO ON SATURDAY &mdash; 24 MORE DATED STORIES</span><em>13&ndash;36</em></div>
+    <div class="h5"><span>ALSO ON SATURDAY &mdash; {len(BRIEFS)} MORE DATED STORIES</span><em>{BRIEFS[0][0]}&ndash;{BRIEFS[-1][0]}</em></div>
     <div class="bcols">{briefs_html}</div>
     <div class="datecheck"><b class="t">DATE CHECK &mdash; ONLY SATURDAY 28 NOVEMBER 2026.</b>
     Every story above happened, or was first reported, on that day <b>(UTC&plusmn;1)</b>. Left out as

@@ -43,16 +43,23 @@ STATS = [
 ]
 
 # Real report times from the wires (UTC), so the timeline is sourced, not staged.
+# Each entry carries its own region, because a region legend printed as a separate
+# row above this one reads as a column header: with the same number of cells in both
+# rows and space-between on each, every region name lands above an unrelated
+# headline (EUROPE over Gaza, AFRICA over Myanmar, OCEANIA over Stockholm). One model
+# judging the page called that "6 of 8 events labelled with the wrong region"; the
+# geometry confirms it. The region belongs to the story, so it travels with it.
+# Item 04:19 (Peru helicopter crash) is NOT here: the DATE CHECK box excludes it as
+# "reported 26-27", and printing it in the timeline made the page contradict itself.
 TIMELINE = [
-    ("00:56", "Poison-seller apologises in court"),
-    ("04:19", "Peru helicopter crash kills 8"),
-    ("10:34", "MSF staff killed in Gaza City"),
-    ("14:10", "Kunar school blast: 10 dead"),
-    ("16:53", "Myanmar strikes kill dozens"),
-    ("18:01", "Falklands oil challenge rejected"),
-    ("19:17", "Netanyahu offers Eisenkot first term"),
-    ("22:52", "El Nino floods hit Peru and Ecuador"),
-    ("23:37", "Neo-Nazi march in Stockholm"),
+    ("00:56", "N. AMERICA", "Poison-seller apologises in court"),
+    ("10:34", "MIDDLE EAST", "MSF staff killed in Gaza City"),
+    ("14:10", "S. & C. ASIA", "Kunar school blast: 10 dead"),
+    ("16:53", "SE ASIA", "Myanmar strikes kill dozens"),
+    ("18:01", "LATIN AMERICA", "Falklands oil challenge rejected"),
+    ("19:17", "MIDDLE EAST", "Netanyahu offers Eisenkot first term"),
+    ("22:52", "LATIN AMERICA", "El Nino floods hit Peru and Ecuador"),
+    ("23:37", "EUROPE", "Neo-Nazi march in Stockholm"),
 ]
 
 # (num, region, field, status, headline, body, why, icon, lon, lat)
@@ -146,17 +153,16 @@ BRIEFS = [
     (23, "DONE", "Aden", "Gunmen hijack the Panama-flagged ship Marsa Virgo off Balhaf", "Arab N."),
     (24, "DONE", "Crete", "Two die as hundreds of migrants reach Greek islands", "AJ"),
     (25, "DONE", "Siguatepeque", "Bus plunges into a ravine; at least nine killed", "La Prensa"),
-    (26, "DONE", "Lima", "Military helicopter crash kills eight on a rescue flight", "BBC"),
-    (27, "DONE", "Haryana", "Police use water cannon at a protest outside Meta", "CBC"),
-    (28, "DONE", "Jakarta", "Boy, 12, rescued after 3 hours in a 30 m borehole", "AJ"),
-    (29, "DONE", "Asuncion", "Ex-minister held over the Ueno Bank collapse", "AJ"),
-    (30, "REPORT", "Libreville", "Diarrhoea outbreak among infants in the capital", "F24"),
-    (31, "DONE", "Geneva", "WHO warns the fight against measles is stalling", "F24"),
-    (32, "DONE", "Ottawa", "World Aquatics moves two World Cup events out of Canada", "CBC"),
-    (33, "DONE", "Washington", "OpenAI counter-sues Apple over trade secrets", "BBC"),
-    (34, "REPORT", "Arlington", "Two American Airlines jets clip wings on taxi", "BBC"),
-    (35, "SAID", "Zurich", "FIFA may scrap the peace prize it gave Trump", "NYT"),
-    (36, "DONE", "Toronto", "'Poison seller' Kenneth Law apologises to victims' families", "BBC"),
+    (26, "DONE", "Haryana", "Police use water cannon at a protest outside Meta", "CBC"),
+    (27, "DONE", "Jakarta", "Boy, 12, rescued after 3 hours in a 30 m borehole", "AJ"),
+    (28, "DONE", "Asuncion", "Ex-minister held over the Ueno Bank collapse", "AJ"),
+    (29, "REPORT", "Libreville", "Diarrhoea outbreak among infants in the capital", "F24"),
+    (30, "DONE", "Geneva", "WHO warns the fight against measles is stalling", "F24"),
+    (31, "DONE", "Ottawa", "World Aquatics moves two World Cup events out of Canada", "CBC"),
+    (32, "DONE", "Washington", "OpenAI counter-sues Apple over trade secrets", "BBC"),
+    (33, "REPORT", "Arlington", "Two American Airlines jets clip wings on taxi", "BBC"),
+    (34, "SAID", "Zurich", "FIFA may scrap the peace prize it gave Trump", "NYT"),
+    (35, "DONE", "Toronto", "'Poison seller' Kenneth Law apologises to victims' families", "BBC"),
 ]
 
 # What the DATE CHECK box excludes, and why: these are the near-miss items other
