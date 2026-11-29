@@ -5,12 +5,11 @@ built once from ne_110m_land.geojson, so the render is deterministic and offline
 Pins are numbered and coloured by region, matching the region bar and the cards.
 """
 
-import sys, os
-_HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, _HERE)
+import sys
+sys.path.insert(0, '/root/news-bounty')
 from stories import LEADS, REGION_COLOR
 
-_LAND = open(os.path.join(_HERE, 'landpath.txt')).read().strip()
+_LAND = open('/root/news-bounty/landpath.txt').read().strip()
 FONT = "Liberation Sans,sans-serif"
 
 # Stories 3 (Gaza) and 4 (Israel) sit ~35 km apart: 2 px at world scale, so they
