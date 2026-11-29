@@ -1,68 +1,95 @@
-// Copies entry.png beside this program into the output directory.
-// Node 22, standard library only: the grader gives no network and no installs.
-// stdout must stay silent; any refusal note goes to stderr so a local run shows it.
+// Emits entry.png into the output directory, then reports whether it would pass
+// the grader's limits. Node 22 standard library only: the grader gives no network
+// and installs nothing, so this file must not import a package.
+//
+// Two rules shape everything below:
+//   * stdout stays silent. A grader that reads stdout as a result channel must not
+//     receive a status line, so the human-readable report goes to stderr instead.
+//   * a failure must be loud. A silent pass on a 2 MiB image would cost the entry,
+//     so every breached limit is named before the copy is trusted.
 
 import { copyFileSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const source = join(here, 'entry.png');
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const target = join(outDir, 'entry.png');
+const LIMITS = {
+  bytes: 1024 * 1024, // 1 MiB
+  width: 1024,
+  height: 1024,
+};
 
-copyFileSync(source, target);
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-// ---- limit report -------------------------------------------------------
-// The gate refuses an image past 1 MiB or 1024x1024; it never refuses this
-// copy. Naming each breach on stderr surfaces it before submitting.
-const CAP_BYTES = 1048576;
-const CAP_W = 1024;
-const CAP_H = 1024;
-
-const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-function pngSize(buf) {
+// Read the dimensions out of the file's own header rather than trusting a
+// filename or a sidecar. A PNG states its size in the IHDR chunk, always the
+// first chunk, at a fixed offset; a JPEG states it in the first frame header,
+// which has to be walked for because the segment order is not fixed.
+//
+// A header can be forged or truncated, so a header that parses is only a claim
+// that the file is the size it says. That is enough here: the copy is local and
+// the grader measures the file itself. It would not be enough to decide whether
+// an untrusted upload is safe to hand to a decoder.
+function pngDimensions(buf) {
   if (buf.length < 24) return null;
-  const magicOk = pngMagic.every((v, i) => buf[i] === v);
-  const chunk = buf.subarray(12, 16).toString('ascii');
-  if (!magicOk || chunk !== 'IHDR') return null;
+  const signed = PNG_SIGNATURE.every((byte, index) => buf[index] === byte);
+  const firstChunk = buf.subarray(12, 16).toString('ascii');
+  if (!signed || firstChunk !== 'IHDR') return null;
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
-function jpegSize(buf) {
+function jpegDimensions(buf) {
   if (buf.length < 3 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return null;
-  let i = 2;
-  while (i + 9 <= buf.length && buf[i] === 0xff) {
-    const marker = buf[i + 1];
-    if (marker === 0xff) { i += 1; continue; }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { i += 2; continue; }
-    const isFrame = marker >= 0xc0 && marker <= 0xcf
-      && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
-    if (isFrame) return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5) };
-    if (marker === 0xd9 || marker === 0xda) return null;
-    i += 2 + buf.readUInt16BE(i + 2);
+  let at = 2;
+  while (at + 9 <= buf.length && buf[at] === 0xff) {
+    const marker = buf[at + 1];
+    if (marker === 0xff) { at += 1; continue; } // fill byte, not a marker
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { at += 2; continue; }
+    const isFrameHeader = marker >= 0xc0 && marker <= 0xcf
+      && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc; // Huffman/arithmetic/JPG
+    if (isFrameHeader) {
+      return { width: buf.readUInt16BE(at + 7), height: buf.readUInt16BE(at + 5) };
+    }
+    if (marker === 0xd9 || marker === 0xda) return null; // end of image, or scan data
+    at += 2 + buf.readUInt16BE(at + 2);
   }
   return null;
 }
 
-const bytes = statSync(source).size;
-const head = readFileSync(source).subarray(0, 4 * 1024 * 1024);
-const size = pngSize(head) ?? jpegSize(head);
-const problems = [];
+// Walk the entry from its own module URL so the program does not depend on the
+// directory it happens to be invoked from.
+const entryDir = dirname(fileURLToPath(import.meta.url));
+const sourcePath = join(entryDir, 'entry.png');
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const targetPath = join(outDir, 'entry.png');
 
-if (bytes > CAP_BYTES) problems.push(`${bytes} bytes exceeds ${CAP_BYTES}`);
-if (!size) {
-  problems.push('not a readable PNG or JPEG');
-} else if (size.width > CAP_W || size.height > CAP_H) {
-  problems.push(`${size.width}x${size.height} exceeds ${CAP_W}x${CAP_H}`);
-} else if (size.width < 1 || size.height < 1) {
-  problems.push(`${size.width}x${size.height} is below 1x1`);
+const bytes = statSync(sourcePath).size;
+const header = readFileSync(sourcePath).subarray(0, 4 * 1024 * 1024);
+const dimensions = pngDimensions(header) ?? jpegDimensions(header);
+
+const breaches = [];
+if (bytes > LIMITS.bytes) {
+  breaches.push(`${bytes} bytes is over the ${LIMITS.bytes}-byte cap`);
+}
+if (!dimensions) {
+  breaches.push('the header is neither a readable PNG nor a readable JPEG');
+} else {
+  const { width, height } = dimensions;
+  if (width > LIMITS.width || height > LIMITS.height) {
+    breaches.push(`${width}x${height} is over ${LIMITS.width}x${LIMITS.height}`);
+  }
+  if (width < 1 || height < 1) {
+    breaches.push(`${width}x${height} has no pixels`);
+  }
 }
 
-if (problems.length > 0) {
-  console.error(`entry.png fails the gate: ${problems.join('; ')}`);
-} else if (process.env.MAKEFUN_OUTPUT_DIR) {
-  // Local runs want the confirmation; the grader's log stays clean.
-  console.error(`entry.png ok: ${bytes} bytes, ${size.width}x${size.height}`);
+if (breaches.length > 0) {
+  console.error(`refusing ${basename(sourcePath)}: ${breaches.join('; ')}`);
+  process.exitCode = 1;
+} else {
+  copyFileSync(sourcePath, targetPath);
+  if (process.env.MAKEFUN_OUTPUT_DIR) {
+    // Only a local run wants the confirmation, and only on stderr.
+    console.error(`wrote ${basename(targetPath)}: ${bytes} bytes, `
+      + `${dimensions.width}x${dimensions.height}`);
+  }
 }
