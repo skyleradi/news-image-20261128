@@ -1,10 +1,16 @@
-"""Editorial vector scenes for a broadsheet front page.
+"""One editorial vector scene per lead story, drawn to a single house style.
 
-Style rules that keep twelve scenes looking like one illustrator's work:
-  * one stroke weight per scene (S = 2.6), round joins and caps
-  * a horizon line at y=74 and a soft shadow, so each object sits in space
-  * flat fills only, five inks, at most one accent per scene
-  * silhouettes must read at 56 px tall: nothing finer than 4 units
+The twelve scenes have to look like one illustrator drew them, so the rules are
+fixed rather than decided per scene:
+
+  * one stroke weight, S = 2.6, with round joins and caps throughout
+  * a horizon line at y = 74 plus a soft ellipse shadow, so objects sit in space
+  * flat fills only, from five inks, with at most one accent colour per scene
+  * silhouettes must still read at 56 px tall, so nothing finer than four units
+
+Each scene is a complete standalone SVG on a 120x92 viewBox. The card that holds
+it scales the whole thing, which is why the proportions above are in viewBox units
+and never in pixels.
 """
 
 INK = "#141821"
@@ -18,26 +24,30 @@ S = 2.6
 
 
 def _svg(body, bg="#e9e3d4"):
+    """Wrap a scene body in the shared canvas and size."""
     return (f'<svg viewBox="0 0 120 92" xmlns="http://www.w3.org/2000/svg" '
             f'shape-rendering="geometricPrecision">'
             f'<rect width="120" height="92" fill="{bg}"/>{body}</svg>')
 
 
 def _sky(top, bottom):
+    """Two flat bands: upper air and lower haze, split at the horizon."""
     return (f'<rect width="120" height="92" fill="{top}"/>'
             f'<rect y="52" width="120" height="40" fill="{bottom}"/>')
 
 
 def _ground(y=74, colour="#cdc5b2"):
+    """The ground plane, capped with the horizon line every scene shares."""
     return (f'<rect y="{y}" width="120" height="{92 - y}" fill="{colour}"/>'
             f'<line x1="0" y1="{y}" x2="120" y2="{y}" stroke="{INK}" stroke-width="{S}"/>')
 
 
 def _shadow(cx, cy, rx, ry=3.5):
+    """Soft contact shadow, always the same opacity so scenes match."""
     return f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#000" opacity="0.11"/>'
 
 
-# 1 — Kunar school: a low school block, roof blown, dust rising
+# 1 -- Kunar school: a low school block with the roof blown and dust still rising
 SCHOOL = _svg(_sky("#dfd8c6", "#cdc5b2") + f'''
 {_ground(74)}
 {_shadow(62, 74, 40)}
@@ -54,7 +64,7 @@ SCHOOL = _svg(_sky("#dfd8c6", "#cdc5b2") + f'''
 <circle cx="92" cy="14" r="4" fill="{AMBER}" opacity="0.55"/>
 <circle cx="104" cy="28" r="2.6" fill="{AMBER}" opacity="0.5"/>''', "#ded7c5")
 
-# 2 — Myanmar: a strike aircraft over a wedding marquee and a market roof
+# 2 -- Myanmar: a strike aircraft over a wedding marquee and a market roof
 AIRSTRIKE = _svg(_sky("#d8dee5", "#c9d0d8") + f'''
 {_ground(74)}
 <path d="M12 44 L74 30 L106 18 L112 26 L84 44 L112 54 L106 62 L74 50 L16 56 Z"
@@ -69,7 +79,7 @@ AIRSTRIKE = _svg(_sky("#d8dee5", "#c9d0d8") + f'''
 <rect x="94" y="64" width="20" height="10" fill="{PAPER}" stroke="{INK}" stroke-width="2.2"/>
 <path d="M92 64 l12 -6 l12 6 z" fill="{GREY}" stroke="{INK}" stroke-width="2"/>''', "#d6dce3")
 
-# 3 — Gaza clinic: a clinic sign and a broken wall
+# 3 -- Gaza clinic: the clinic sign, its cross, and a wall that has been hit
 CLINIC = _svg(_sky("#e2dccb", "#d3ccb8") + f'''
 {_ground(74)}
 {_shadow(58, 74, 36)}
@@ -84,7 +94,7 @@ CLINIC = _svg(_sky("#e2dccb", "#d3ccb8") + f'''
 <path d="M90 34 l-7 9" stroke="{RED}" stroke-width="{S}" stroke-dasharray="3.5 3.5"/>
 <circle cx="82" cy="45" r="3.2" fill="{RED}" opacity="0.85"/>''', "#e0dac9")
 
-# 4 — Israel: two lecterns, an arc of rotation between them
+# 4 -- Israel: two lecterns with an arc of rotation between them
 PODIUM = _svg(_sky("#e3e6e2", "#d5d8d3") + f'''
 {_ground(74)}
 <rect x="8" y="58" width="34" height="16" fill="{PAPER}" stroke="{INK}" stroke-width="{S}"/>
@@ -100,7 +110,7 @@ PODIUM = _svg(_sky("#e3e6e2", "#d5d8d3") + f'''
 <rect x="54" y="14" width="12" height="10" fill="{RED}" stroke="{INK}" stroke-width="2.2"/>
 <path d="M54 19 l12 0" stroke="{INK}" stroke-width="1.6"/>''', "#e2e5e1")
 
-# 5 — Taiwan: a ballot box, Taipei 101 behind
+# 5 -- Taiwan: a ballot box with a tower in the skyline behind it
 BALLOT = _svg(_sky("#dde6e8", "#cfd9db") + f'''
 <path d="M96 74 L96 30 L104 30 L104 74 Z" fill="{GREY}" stroke="{INK}" stroke-width="1.8"/>
 <path d="M96 30 L100 18 L104 30" fill="{GREY}" stroke="{INK}" stroke-width="1.8"/>
@@ -116,7 +126,7 @@ BALLOT = _svg(_sky("#dde6e8", "#cfd9db") + f'''
 <path d="M78 35 l5 5 l9 -11" stroke="{RED}" stroke-width="2.6" fill="none"
       stroke-linecap="round" transform="rotate(11 84 35)"/>''', "#dbe4e6")
 
-# 6 — Victoria: a rostrum, a conceded seat
+# 6 -- Victoria: a rostrum, and a seat conceded beside it
 ROSTRUM = _svg(_sky("#e6e2d5", "#d8d3c2") + f'''
 {_ground(74)}
 {_shadow(60, 74, 30)}
@@ -130,7 +140,7 @@ ROSTRUM = _svg(_sky("#e6e2d5", "#d8d3c2") + f'''
 <path d="M16 22 l10 0 M16 26 l7 0" stroke="{PAPER}" stroke-width="1.8"/>
 <path d="M96 24 l10 -8 M98 32 l12 -4" stroke="{TEAL}" stroke-width="2.4" stroke-linecap="round"/>''', "#e4e0d2")
 
-# 7 — Ukraine: pylons and a broken line
+# 7 -- Ukraine: two pylons and the line broken between them
 PYLON = _svg(_sky("#d9dde3", "#cbd0d7") + f'''
 {_ground(74)}
 <path d="M30 74 L36 32 L42 74" fill="none" stroke="{INK}" stroke-width="{S}"/>
@@ -144,7 +154,7 @@ PYLON = _svg(_sky("#d9dde3", "#cbd0d7") + f'''
 <rect x="6" y="66" width="14" height="8" fill="{GREY}" stroke="{INK}" stroke-width="2"/>
 <rect x="100" y="66" width="14" height="8" fill="{GREY}" stroke="{INK}" stroke-width="2"/>''', "#d7dbe1")
 
-# 8 — Falklands: a rig, a rejected claim
+# 8 -- Falklands: an oil rig at sea and a claim struck out
 RIG = _svg(_sky("#dae4e6", "#c8d6d9") + f'''
 {_ground(72, "#b9c9cc")}
 <path d="M16 72 L30 72 L44 34 L34 34 Z" fill="{AMBER}" stroke="{INK}" stroke-width="{S}"
@@ -161,7 +171,7 @@ RIG = _svg(_sky("#dae4e6", "#c8d6d9") + f'''
       stroke="{BLUE}" stroke-width="2.2" fill="none"/>
 <path d="M92 20 l12 12 M104 20 l-12 12" stroke="{RED}" stroke-width="3.4" stroke-linecap="round"/>''', "#d8e2e4")
 
-# 9 — Macy's: balloons over a skyline, two days late
+# 9 -- Macy's: balloons over a skyline, flown two days later than usual
 PARADE = _svg(_sky("#dfe3ea", "#cfd4dd") + f'''
 <rect x="0" y="62" width="120" height="12" fill="{GREY}"/>
 <rect x="6" y="50" width="12" height="24" fill="{BLUE}"/>
@@ -176,7 +186,7 @@ PARADE = _svg(_sky("#dfe3ea", "#cfd4dd") + f'''
 <path d="M92 29 l0 8" stroke="{INK}" stroke-width="1.8"/>
 <ellipse cx="60" cy="26" rx="5" ry="6" fill="{PAPER}" opacity="0.55"/>''', "#dde1e8")
 
-# 10 — Peru floods: rooflines above water
+# 10 -- Peru floods: rooflines standing in water
 FLOOD = _svg(_sky("#d3dde0", "#a9bfc4") + f'''
 <rect y="50" width="120" height="42" fill="#7fa3aa"/>
 <path d="M0 50 q30 7 60 0 q30 -7 60 0" stroke="#5d878f" stroke-width="2.4" fill="none"/>
@@ -191,7 +201,7 @@ FLOOD = _svg(_sky("#d3dde0", "#a9bfc4") + f'''
 <path d="M20 56 l6 0 M40 60 l8 0 M62 66 l10 0 M86 58 l7 0"
       stroke="#e8f0f1" stroke-width="2.2" stroke-linecap="round"/>''', "#d1dbde")
 
-# 11 — Gabon health: a clinic cot and a drip
+# 11 -- Gabon health: a clinic cot beside a drip stand
 HEALTH = _svg(_sky("#e4e0d2", "#d6d1c0") + f'''
 {_ground(74)}
 <rect x="18" y="46" width="60" height="14" rx="2" fill="{PAPER}" stroke="{INK}" stroke-width="{S}"/>
@@ -206,7 +216,7 @@ HEALTH = _svg(_sky("#e4e0d2", "#d6d1c0") + f'''
 <circle cx="84" cy="51" r="2.2" fill="{TEAL}"/>
 <path d="M100 20 l0 8" stroke="{RED}" stroke-width="2.2"/>''', "#e2ded0")
 
-# 12 — Palmeiras: the trophy
+# 12 -- Palmeiras: the trophy, a fourth Libertadores
 TROPHY = _svg(_sky("#e6e2d4", "#d8d3c0") + f'''
 {_ground(74)}
 {_shadow(60, 74, 26)}
@@ -222,6 +232,8 @@ TROPHY = _svg(_sky("#e6e2d4", "#d8d3c0") + f'''
 <path d="M16 80 L30 80 M90 80 L104 80" stroke="{GREY}" stroke-width="2.2" stroke-linecap="round"/>''', "#e4e0d2")
 
 
+# The card markup names a scene by this key, so a story carries a short icon name
+# rather than a block of SVG.
 ICONS = {
     "school": SCHOOL, "airstrike": AIRSTRIKE, "clinic": CLINIC, "podium": PODIUM,
     "ballot": BALLOT, "rostrum": ROSTRUM, "pylon": PYLON, "rig": RIG,

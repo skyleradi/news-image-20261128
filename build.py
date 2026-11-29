@@ -16,8 +16,8 @@ accent red for figures and the standfirst, and nothing else coloured.
 import sys, os
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
-from stories import (DATE_LONG, LEADS, BRIEFS, STATS, TIMELINE, REGIONS,
-                     REGION_COLOR, STATUS, EXCLUDED)
+from stories import (DATE_LONG, LEADS, BRIEFS, STATS, TIMELINE, REGION_COLOR,
+                     STATUS, EXCLUDED)
 from icons import ICONS
 from build_parts import build_map
 

@@ -18,7 +18,8 @@ STATUS = {
     "REPORT": ("#5b6169", "#e9eaec"),
 }
 
-# Region -> colour, used on the region bar, card meta and map pins.
+# Region -> colour. Feeds REGION_COLOR, which the card meta, the timeline cells
+# and the map pins all read, so a region keeps one colour everywhere it appears.
 REGIONS = [
     ("N. AMERICA", "#245c8c"),
     ("LATIN AMERICA", "#2f7a4f"),
