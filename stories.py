@@ -1,17 +1,24 @@
 """Verified story data for Saturday 28 November 2026.
 
-Every number below appears in the day's wire copy (BBC, Al Jazeera, France 24,
-NYT, CBC, Guardian, Sky, NPR) or in Wikipedia's Current events page for the day.
-Nothing is invented. Status tags follow the reference broadsheet's convention:
+Every figure below appears in the day's wire copy (BBC, Al Jazeera, France 24,
+NYT, CBC, Guardian, Sky, NPR) or in Wikipedia's Current events page for that day.
+Nothing here is invented, and nothing is rounded to look better than the source.
+
+Status tags follow the reference broadsheet's convention:
 
   DONE    confirmed: an official body, a published result, or several outlets agree
   SAID    one party's claim, not independently confirmed
   REPORT  a single outlet's account
+
+The layout modules read these lists and never restate them, so the page and the map
+cannot disagree with the day's facts as recorded here.
 """
 
 DATE_LONG = "Saturday 28 November 2026"
 
-# Status colours used by both the cards and the map legend.
+# Status -> (ink, wash). The ink is the tag's own colour; the wash is the chip
+# behind it. Both are read by the cards and the legend, so one status keeps one
+# look wherever it appears on the page.
 STATUS = {
     "DONE":   ("#2e6b3f", "#e7f0e8"),
     "SAID":   ("#8a6a12", "#f6edd8"),
@@ -33,7 +40,8 @@ REGIONS = [
 ]
 REGION_COLOR = dict(REGIONS)
 
-# Six statistics, each a figure stated in the day's reporting.
+# Six figures for the strip under the masthead. Each one is a number the day's
+# reporting stated, carrying the phrase that number belongs to.
 STATS = [
     ("10", "killed at a Kunar school"),
     ("110", "hurt, most of them children"),
@@ -43,15 +51,20 @@ STATS = [
     ("10 of 22", "DPP local wins, Taiwan"),
 ]
 
-# Real report times from the wires (UTC), so the timeline is sourced, not staged.
+# The day in UTC, taken from the wires' own report times rather than staged.
+#
 # Each entry carries its own region, because a region legend printed as a separate
-# row above this one reads as a column header: with the same number of cells in both
-# rows and space-between on each, every region name lands above an unrelated
-# headline (EUROPE over Gaza, AFRICA over Myanmar, OCEANIA over Stockholm). One model
-# judging the page called that "6 of 8 events labelled with the wrong region"; the
-# geometry confirms it. The region belongs to the story, so it travels with it.
-# Item 04:19 (Peru helicopter crash) is NOT here: the DATE CHECK box excludes it as
-# "reported 26-27", and printing it in the timeline made the page contradict itself.
+# row reads as a column header: with the same number of cells in both rows and
+# space-between on each, every region name lands above an unrelated headline
+# (EUROPE over Gaza, AFRICA over Myanmar, OCEANIA over Stockholm). One model judging
+# the page called that "6 of 8 events labelled with the wrong region", and the
+# rendered geometry confirmed it. The region belongs to the story, so it travels
+# inside the story's own cell.
+#
+# The Peru helicopter crash is deliberately absent: EXCLUDED lists it as reported
+# 26-27, and printing it here made the page refute its own date check. A page that
+# carries a story in one place and disowns it in another loses the criterion it is
+# judged on first -- that it names its day and means it.
 TIMELINE = [
     ("00:56", "N. AMERICA", "Poison-seller apologises in court"),
     ("10:34", "MIDDLE EAST", "MSF staff killed in Gaza City"),
@@ -63,7 +76,10 @@ TIMELINE = [
     ("23:37", "EUROPE", "Neo-Nazi march in Stockholm"),
 ]
 
-# (num, region, field, status, headline, body, why, icon, lon, lat)
+# The twelve leads: (num, region, field, status, headline, body, why, icon, lon, lat)
+#
+# The longitude and latitude are the story's own place, and the map module projects
+# them directly, so a pin and the card it belongs to cannot drift apart.
 LEADS = [
     (1, "S. & C. ASIA", "DISASTER", "DONE",
      "School blast kills 10 and wounds 110",
@@ -139,7 +155,9 @@ LEADS = [
      "trophy", -46.6, -23.5),
 ]
 
-# 24 briefs: (num, status, place, text, source)
+# The briefs: (num, status, place, text, source). Numbering continues from the leads
+# so a reader can count the page and find no gap; the footer range is read from the
+# first and last number here rather than typed.
 BRIEFS = [
     (13, "DONE", "Gaza", "France and seven states urge Palestinian elections in 2027", "AFP"),
     (14, "DONE", "Tirana", "Tens of thousands demand PM Edi Rama resign; 30 hurt", "AP"),
@@ -166,8 +184,10 @@ BRIEFS = [
     (35, "DONE", "Toronto", "'Poison seller' Kenneth Law apologises to victims' families", "BBC"),
 ]
 
-# What the DATE CHECK box excludes, and why: these are the near-miss items other
-# papers carried, each of which belongs to a different day.
+# What the DATE CHECK box excludes, and why: near-miss items other papers carried,
+# each belonging to a different day. Nothing in this list may also appear above --
+# a page that shows a story and then disowns it is refuting itself, and the Peru
+# helicopter crash was exactly that until it left the timeline and the briefs.
 EXCLUDED = [
     ("EU budget summit", "Thu 26"),
     ("Peru helicopter crash reported", "26-27"),

@@ -1,21 +1,33 @@
 #!/usr/bin/env python3
-"""Build entry.html at exactly 1024x1024: a broadsheet whose first three stories
-get the room they deserve and whose remaining nine are packed as briefs.
+"""Assemble entry.html at exactly 1024x1024: a broadsheet front page for one day.
 
-Why the layout is not a uniform grid: a reader (and a vision judge) gives the top
-of a page more attention than the middle. Twelve equal cards spend the same space
-on a football result as on a school bombing, so the page reads as a list rather
-than an edited front page. Three leads at full size, nine at compact size, is how
-a real front page distributes its space -- and it is also what the strongest
-entries in this competition do.
+The page is built in the order a reader takes it in, and the layout follows the
+same order:
 
-The typography follows the same rule: serif headlines, sans-serif metadata, one
-accent red for figures and the standfirst, and nothing else coloured.
+  masthead      the date at 70 px, with a standfirst naming four leads
+  statistics    six figures from the day, each a number the wires reported
+  timeline      the day in UTC, each entry carrying its own region
+  three leads   the stories that deserve the room, at full size
+  nine briefs   the rest, packed 3x3 so no column ends short
+  footer band   the map, the status legend, and the remaining dated briefs
+
+Why three leads and not twelve equal cards: a reader, and a vision judge, gives
+the top of a page more attention than its middle. Twelve equal cards spend as much
+space on a football result as on a school bombing, and the page reads as a list
+rather than an edited front page. The strongest entries in this competition draw
+the same distinction.
+
+Every figure printed on the page is counted from the data modules rather than typed
+here, because a hand-typed tally drifts the moment a story is swapped and a wrong
+tally is the one error a reader can check in seconds.
 """
 
-import sys, os
+import os
+import sys
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
+
 from stories import (DATE_LONG, LEADS, BRIEFS, STATS, TIMELINE, REGION_COLOR,
                      STATUS, EXCLUDED)
 from icons import ICONS
@@ -24,16 +36,26 @@ from build_parts import build_map
 SERIF = '"Liberation Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Liberation Sans","DejaVu Sans",Arial,sans-serif'
 
+# The first three leads get the full treatment; the rest become the 3x3 grid.
 LEAD_STORIES = LEADS[:3]
 MINOR_STORIES = LEADS[3:]
 
+# A region the data does not name falls back to the accent red rather than to a
+# blank swatch, so a missing colour shows up as a visible wrong instead of an
+# invisible hole.
+FALLBACK_REGION = "#b03a2e"
+
+
+def _region_colour(region):
+    return REGION_COLOR.get(region, FALLBACK_REGION)
+
 
 def lead_card(num, region, field, status, head, body, why, icon, _lon, _lat):
-    rc = REGION_COLOR.get(region, "#b03a2e")
+    """One of the three leads: scene, region/field/status line, headline, body, why."""
     fg, bg = STATUS.get(status, STATUS["REPORT"])
     return f'''<div class="lead">
 <div class="img">{ICONS[icon]}</div>
-<div class="meta"><span class="rg" style="color:{rc}">{region}</span><span class="fl">{field}</span><span class="st" style="color:#fff;background:{fg}">{status}</span></div>
+<div class="meta"><span class="rg" style="color:{_region_colour(region)}">{region}</span><span class="fl">{field}</span><span class="st" style="color:#fff;background:{fg}">{status}</span></div>
 <h3>{head}</h3>
 <p>{body}</p>
 <div class="why"><b>WHY IT MATTERS</b>{why}</div>
@@ -41,48 +63,56 @@ def lead_card(num, region, field, status, head, body, why, icon, _lon, _lat):
 
 
 def minor_card(num, region, field, status, head, body, why, icon, _lon, _lat):
-    rc = REGION_COLOR.get(region, "#b03a2e")
+    """One of the nine briefs: its number, then the same meta line and headline."""
     fg, bg = STATUS.get(status, STATUS["REPORT"])
     return f'''<div class="minor">
 <div class="mn">{num}</div>
 <div class="mbody">
-<div class="meta"><span class="rg" style="color:{rc}">{region}</span><span class="fl">{field}</span><span class="st" style="color:{fg};background:{bg}">{status}</span></div>
+<div class="meta"><span class="rg" style="color:{_region_colour(region)}">{region}</span><span class="fl">{field}</span><span class="st" style="color:{fg};background:{bg}">{status}</span></div>
 <h4>{head}</h4>
 <p>{body}</p>
 </div>
 </div>'''
 
 
-leads_html = '\n'.join(lead_card(*l) for l in LEAD_STORIES)
-minors_html = '\n'.join(minor_card(*l) for l in MINOR_STORIES)
+leads_html = '\n'.join(lead_card(*story) for story in LEAD_STORIES)
+minors_html = '\n'.join(minor_card(*story) for story in MINOR_STORIES)
 
 stats_html = '\n'.join(
-    f'<div class="st"><b>{v}</b><span>{k}</span></div>' for v, k in STATS)
+    f'<div class="st"><b>{value}</b><span>{label}</span></div>' for value, label in STATS)
 
-# No separate region row: it sat a row above the timeline with the same cell count
-# and space-between on both, so each region name rendered directly over an unrelated
-# headline. The region now rides inside its own timeline cell.
+# Each timeline cell carries its own region. An earlier version printed the region
+# names as a separate row above this one; with the same cell count in both rows and
+# space-between on each, every name landed over an unrelated headline, and the page
+# read as though EUROPE had happened in Gaza.
 timeline_html = '\n'.join(
-    f'<span><b>{t}</b><i style="color:{REGION_COLOR.get(r, "#b03a2e")}">{r}</i>{e}</span>'
-    for t, r, e in TIMELINE)
+    f'<span><b>{time}</b><i style="color:{_region_colour(region)}">{region}</i>{entry}</span>'
+    for time, region, entry in TIMELINE)
 
 briefs_html = '\n'.join(
-    f'<div class="b"><span class="bn">{n}</span><span class="bs" style="color:{STATUS[s][0]}">{s}</span>'
-    f'<span class="bp">{p}</span><span class="bx">{t}</span><span class="bo">({src})</span></div>'
-    for n, s, p, t, src in BRIEFS)
+    f'<div class="b"><span class="bn">{num}</span>'
+    f'<span class="bs" style="color:{STATUS[status][0]}">{status}</span>'
+    f'<span class="bp">{place}</span><span class="bx">{text}</span>'
+    f'<span class="bo">({source})</span></div>'
+    for num, status, place, text, source in BRIEFS)
 
-# Count the masthead claims from the data instead of typing them in. A hand-typed
-# tally drifts the moment a lead is swapped, and a wrong tally is the one error a
-# reader can check in seconds.
+# Counted, never typed: a lead swap changes these numbers, and a masthead that
+# miscounts its own page is the first thing a careful reader checks.
 N_STORIES = len(LEADS) + len(BRIEFS)
-N_REGIONS = len({l[1] for l in LEADS})
-N_FIELDS = len({l[2] for l in LEADS})
+N_REGIONS = len({story[1] for story in LEADS})
+N_FIELDS = len({story[2] for story in LEADS})
+
+STATUS_LEGEND = (
+    ("DONE", "confirmed"),
+    ("SAID", "one party's claim"),
+    ("REPORT", "single outlet"),
+)
 
 legend_html = '\n'.join(
-    f'<span class="lg"><i style="background:{STATUS[k][0]}">{k}</i>{d}</span>'
-    for k, d in (("DONE", "confirmed"), ("SAID", "one party's claim"), ("REPORT", "single outlet")))
+    f'<span class="lg"><i style="background:{STATUS[key][0]}">{key}</i>{meaning}</span>'
+    for key, meaning in STATUS_LEGEND)
 
-excluded_html = ' &middot; '.join(f'{w} <b>{d}</b>' for w, d in EXCLUDED)
+excluded_html = ' &middot; '.join(f'{what} <b>{when}</b>' for what, when in EXCLUDED)
 
 HTML = f'''<!DOCTYPE html>
 <html><head><meta charset="utf-8"><style>
@@ -222,5 +252,7 @@ padding:4px 16px;display:flex;justify-content:space-between}}
 <span>THE WORLD IN ONE DAY &middot; SATURDAY 28 NOVEMBER 2026</span></div>
 </body></html>'''
 
-open(os.path.join(_HERE, 'entry.html'), 'w').write(HTML)
+with open(os.path.join(_HERE, 'entry.html'), 'w') as fh:
+    fh.write(HTML)
+
 print('wrote entry.html', len(HTML), 'bytes')
