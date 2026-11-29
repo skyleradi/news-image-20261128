@@ -1,68 +1,98 @@
-// A working news-image-daily entry (Node 22, standard library only): its image is the entry.png beside this file, and
-// the program copies it to /output/entry.png. A starting point, not a winner: replace the image. The gate takes a
-// whole PNG or JPEG of at most 1 MiB and 1024 by 1024 pixels, and the judge sees exactly the bytes copied.
-//
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
-
-import { copyFileSync } from 'node:fs';
-import { closeSync, fstatSync, openSync, readSync } from 'node:fs';
+/**
+ * news-image-20261128 — entrypoint.
+ *
+ * The deliverable is `entry.png`: a 1024x1024 front page for Saturday 28
+ * November 2026, drawn by `build.sh` from the four Python modules beside this
+ * file. This program's only job is to hand that image to the grader, and to say
+ * so plainly on stderr when the image it was given would be refused.
+ *
+ *   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+ *
+ * Node 22, standard library only: the grading container has no network and
+ * installs nothing, so an import from `node_modules` would fail there.
+ */
+import { closeSync, copyFileSync, openSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-copyFileSync(new URL('./entry.png', import.meta.url), join(process.env.MAKEFUN_OUTPUT_DIR ?? '/output', 'entry.png'));
-
-// The gate's limits (reference/gate.json). The gate refuses a picture past them, not this program, which copies it
-// either way; it names on stderr each limit entry.png is past, so a local run shows it before you submit.
-for (const line of pictureRefusals(new URL('./entry.png', import.meta.url), { max_bytes: 1048576, max_width: 1024, max_height: 1024 })) console.error(line);
-
-// ---- picture refusals: this block is the same in every make.fun image kit's main.ts ----
+/** The gate's limits, from the competition's reference/gate.json. */
+const GATE = { bytes: 1_048_576, edge: 1024 } as const;
 
 /**
- * Each gate limit the picture at `file` is past, one line each, under a line naming it: its bytes (`picture cap:`), its
- * pixel size from the PNG's IHDR or the JPEG's frame header, or no PNG or JPEG at all (`picture:`); none when it is
- * within them. The gate checks the whole file besides (every PNG chunk, the JPEG's segments), so passing here is no
- * promise; it reads at most the file's first 4 MiB.
+ * Copy `entry.png` beside this module to the output directory.
+ *
+ * `import.meta.url` is resolved by the module loader, not the shell, so the
+ * program works from any working directory — the grader does not promise one.
  */
-function pictureRefusals(file: URL, limits: { max_bytes: number; max_width: number; max_height: number }): string[] {
-  const n = (v: number): string => v.toLocaleString('en-US');
-  const fd = openSync(file, 'r');
-  let bytes: number;
-  let head: Buffer;
+const image = new URL('./entry.png', import.meta.url);
+const destination = join(process.env.MAKEFUN_OUTPUT_DIR ?? '/output', 'entry.png');
+
+// Read only the head: a gate cares about the header and the byte count, and the
+// file can be large enough that reading all of it to learn two numbers is waste.
+function headBytes(url: URL, limit: number): Uint8Array {
+  const handle = openSync(url, 'r');
   try {
-    bytes = fstatSync(fd).size;
-    head = Buffer.alloc(Math.min(bytes, 4 * 1024 * 1024));
-    head = head.subarray(0, readSync(fd, head, 0, head.length, 0));
+    const buffer = new Uint8Array(limit);
+    const read = readSync(handle, buffer, 0, limit, 0);
+    return buffer.subarray(0, read);
   } finally {
-    closeSync(fd);
+    closeSync(handle);
   }
-  const name = file.pathname.slice(file.pathname.lastIndexOf('/') + 1);
-  const size = pictureSize(head);
-  const found: string[] = [];
-  if (bytes > limits.max_bytes) found.push(`picture cap: ${name} is ${n(bytes)} bytes (max ${n(limits.max_bytes)})`);
-  if (size === null) found.push(`picture: ${name} is neither a PNG nor a JPEG whose size can be read (by its first bytes, whatever its name says)`);
-  else if (size.width > limits.max_width || size.height > limits.max_height) found.push(`picture cap: ${name} is ${size.width}x${size.height} pixels (max ${limits.max_width}x${limits.max_height})`);
-  else if (size.width < 1 || size.height < 1) found.push(`picture cap: ${name} is ${size.width}x${size.height} pixels (min 1x1)`);
-  if (found.length === 0) return [];
-  const facts = size === null ? `${n(bytes)} bytes` : `${n(bytes)} bytes, ${size.width}x${size.height} pixels`;
-  return [`main.ts: copied ${name} (${facts}), but the gate refuses it (${found.length === 1 ? '1 reason' : `${found.length} reasons`}):`, ...found.map((line) => `  ${line}`)];
 }
 
-/** A PNG's or a JPEG's width and height in pixels from its first bytes, or null when they are neither. */
-function pictureSize(b: Uint8Array): { width: number; height: number } | null {
-  const u16 = (at: number): number => (b[at]! << 8) | b[at + 1]!;
-  const u32 = (at: number): number => ((b[at]! << 24) | (b[at + 1]! << 16) | (b[at + 2]! << 8) | b[at + 3]!) >>> 0;
-  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-  if (b.length >= 24 && png.every((v, i) => b[i] === v) && String.fromCharCode(...b.subarray(12, 16)) === 'IHDR') return { width: u32(16), height: u32(20) };
-  if (b.length < 3 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return null;
-  // A JPEG: its segments walked to the first frame header (SOF0 to SOF15 but DHT, JPG and DAC).
+/** Width and height from a PNG's IHDR or a JPEG's first frame header; null otherwise. */
+function dimensionsOf(bytes: Uint8Array): { width: number; height: number } | null {
+  const be16 = (at: number): number => (bytes[at]! << 8) | bytes[at + 1]!;
+  const be32 = (at: number): number =>
+    ((bytes[at]! << 24) | (bytes[at + 1]! << 16) | (bytes[at + 2]! << 8) | bytes[at + 3]!) >>> 0;
+
+  const pngMagic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const isPng = bytes.length >= 24
+    && pngMagic.every((byte, index) => bytes[index] === byte)
+    && String.fromCharCode(bytes[12]!, bytes[13]!, bytes[14]!, bytes[15]!) === 'IHDR';
+  if (isPng) return { width: be32(16), height: be32(20) };
+
+  if (bytes.length < 3 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return null;
+  // Walk the JPEG's segments to the frame header. SOF0..SOF15 carry the size,
+  // except the three markers that reuse those numbers for tables.
   let at = 2;
-  while (at + 9 <= b.length && b[at] === 0xff) {
-    const m = b[at + 1]!;
-    if (m === 0xff) at += 1;
-    else if (m === 0x01 || (m >= 0xd0 && m <= 0xd8)) at += 2;
-    else if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { width: u16(at + 7), height: u16(at + 5) };
-    else if (m === 0xd9 || m === 0xda) return null;
-    else at += 2 + u16(at + 2);
+  while (at + 9 <= bytes.length && bytes[at] === 0xff) {
+    const marker = bytes[at + 1]!;
+    if (marker === 0xff) { at += 1; continue; }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) { at += 2; continue; }
+    const isFrame = marker >= 0xc0 && marker <= 0xcf
+      && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+    if (isFrame) return { width: be16(at + 7), height: be16(at + 5) };
+    if (marker === 0xd9 || marker === 0xda) return null;
+    at += 2 + be16(at + 2);
   }
   return null;
+}
+
+const byteCount = statSync(image).size;
+const dimensions = dimensionsOf(headBytes(image, 4 * 1024 * 1024));
+
+// Collect every breach before refusing, so one run reports all of them instead
+// of revealing a second problem only after the first is fixed.
+const refusals: string[] = [];
+if (byteCount > GATE.bytes) {
+  refusals.push(`${byteCount} bytes, over the ${GATE.bytes}-byte cap`);
+}
+if (dimensions === null) {
+  refusals.push('no readable PNG or JPEG header');
+} else if (dimensions.width > GATE.edge || dimensions.height > GATE.edge) {
+  refusals.push(`${dimensions.width}x${dimensions.height}, over ${GATE.edge}x${GATE.edge}`);
+} else if (dimensions.width < 1 || dimensions.height < 1) {
+  refusals.push(`${dimensions.width}x${dimensions.height}, which holds no pixel`);
+}
+
+if (refusals.length > 0) {
+  // Refuse rather than copy: a refused entry costs the day's quota either way,
+  // and shipping a known-bad image spends it for nothing.
+  console.error(`entry.png would be refused by the gate: ${refusals.join('; ')}`);
+  process.exitCode = 1;
+} else {
+  copyFileSync(image, destination);
+  if (process.env.MAKEFUN_OUTPUT_DIR) {
+    console.error(`entry.png copied: ${byteCount} bytes, ${dimensions!.width}x${dimensions!.height}`);
+  }
 }
